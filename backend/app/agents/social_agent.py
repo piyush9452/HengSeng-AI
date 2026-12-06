@@ -21,6 +21,10 @@ SOURCES_BY_EXCHANGE = {"HKEX": ["lihkg", "telegram"], "KRX": ["naver", "telegram
 
 # Checked 2026-12-06: these sites' robots.txt disallow automated access to the pages we would need,
 # so they are off by default (ENABLE_LIHKG / ENABLE_NAVER) to respect platform terms.
+# A post naming more than this many universe assets is a market-wide list (turnover rankings,
+# sector tables), not an opinion about each asset, so it is skipped.
+MAX_ASSETS_PER_POST = 3
+
 ROBOTS_DISABLED = {
     "lihkg": "Disabled: lihkg.com robots.txt disallows /api_v2/ (thread pages are JS-only). Set ENABLE_LIHKG=true only with permission.",
     "naver": "Disabled: finance.naver.com robots.txt disallows all crawlers. Set ENABLE_NAVER=true only with permission.",
@@ -40,6 +44,7 @@ class SourceStatus(BaseModel):
     stored: int = 0
     duplicates: int = 0
     unmatched: int = 0
+    market_lists: int = 0
     message: str = ""
 
 
@@ -73,12 +78,17 @@ class SocialCollectionAgent(BaseAgent[SocialInput, SocialOutput]):
                 statuses.append(st)
 
         stored = sum(x.stored for x in statuses)
-        ok = [x for x in statuses if x.status in ("success", "empty")]
-        status = "success" if len(ok) == len(statuses) else "partial" if ok or stored else "failed"
-        if all(x.status == "not_configured" for x in statuses):
+        # Sources switched off on purpose (no key, or disabled for robots.txt) do not degrade the run.
+        configured = [x for x in statuses if x.status != "not_configured"]
+        ok = [x for x in configured if x.status in ("success", "empty")]
+        if not configured:
             status = "skipped"
+        else:
+            status = "success" if len(ok) == len(configured) else "partial" if ok or stored else "failed"
+        off = len(statuses) - len(configured)
         return SocialOutput(status=status, items=stored, sources=statuses,
-                            message=f"{stored} new posts from {len(ok)}/{len(statuses)} sources")
+                            message=f"{stored} new posts from {len(ok)}/{len(configured)} configured sources"
+                                    + (f" ({off} disabled)" if off else ""))
 
     # ------------------------------------------------------------------
     def _collect(self, ctx, client, exch, platform, assets, days, st) -> list[src.NormalizedPost] | None:
@@ -142,10 +152,15 @@ class SocialCollectionAgent(BaseAgent[SocialInput, SocialOutput]):
                     targets = [(by_ticker[p.hinted_ticker]["id"], "source")]
                 else:
                     targets = [(m.asset_id, "alias") for m in matcher.match(text)]
+                    if len(targets) > MAX_ASSETS_PER_POST:
+                        st.market_lists += 1
+                        continue
                 if not targets:
                     st.unmatched += 1
                     continue
-                h = content_hash(platform, p.external_id or "", text)
+                # Same author + same text = one post (channels re-broadcast adverts and notes under new ids);
+                # identical text from different authors stays separate.
+                h = content_hash(platform, (p.author or "").strip().lower(), text)
                 raw = RawDocument(dataset=ctx.dataset, source=f"apify:{platform}" if ctx.dataset == "live"
                                   else f"demo:{platform}", external_id=p.external_id,
                                   ingestion_run_id=ctx.run_id, payload=p.raw)
