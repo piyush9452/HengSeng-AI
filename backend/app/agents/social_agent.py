@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from datetime import timedelta
 
 from pydantic import BaseModel
@@ -24,6 +26,14 @@ SOURCES_BY_EXCHANGE = {"HKEX": ["lihkg", "telegram"], "KRX": ["naver", "telegram
 # A post naming more than this many universe assets is a market-wide list (turnover rankings,
 # sector tables), not an opinion about each asset, so it is skipped.
 MAX_ASSETS_PER_POST = 3
+# ...and so is any post listing this many distinct exchange codes (e.g. "00100.HK", "(110990)"),
+# which catches automated ranking tables even when they name few universe assets.
+MAX_CODES_PER_POST = 5
+_CODE_RE = re.compile(r"\b\d{4,6}\.(?:HK|KS|KQ)\b|\(\d{4,6}\)", re.I)
+
+
+def is_market_list(text: str) -> bool:
+    return len(set(_CODE_RE.findall(text))) >= MAX_CODES_PER_POST
 
 ROBOTS_DISABLED = {
     "lihkg": "Disabled: lihkg.com robots.txt disallows /api_v2/ (thread pages are JS-only). Set ENABLE_LIHKG=true only with permission.",
@@ -152,7 +162,7 @@ class SocialCollectionAgent(BaseAgent[SocialInput, SocialOutput]):
                     targets = [(by_ticker[p.hinted_ticker]["id"], "source")]
                 else:
                     targets = [(m.asset_id, "alias") for m in matcher.match(text)]
-                    if len(targets) > MAX_ASSETS_PER_POST:
+                    if len(targets) > MAX_ASSETS_PER_POST or is_market_list(text):
                         st.market_lists += 1
                         continue
                 if not targets:

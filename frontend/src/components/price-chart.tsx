@@ -62,7 +62,14 @@ export function PriceChart({
     });
     chartRef.current = chart;
 
+    // KRW prices run to six figures: show whole units there, cents elsewhere.
+    const lastClose = prices[prices.length - 1].close;
+    const priceFormat =
+      lastClose >= 1000
+        ? { type: "price" as const, precision: 0, minMove: 1 }
+        : { type: "price" as const, precision: 2, minMove: 0.01 };
     const actual = chart.addSeries(LineSeries, {
+      priceFormat,
       color: "#e5e9f0",
       lineWidth: 2,
       title: "Actual",
@@ -72,6 +79,7 @@ export function PriceChart({
 
     const firstDate = prices[0].date;
     const predicted = chart.addSeries(LineSeries, {
+      priceFormat,
       color: "#338ced",
       lineWidth: 2,
       lineStyle: LineStyle.Dashed,
@@ -89,6 +97,7 @@ export function PriceChart({
 
     if (forecast) {
       const fc = chart.addSeries(LineSeries, {
+        priceFormat,
         color: "#f59e0b",
         lineWidth: 2,
         lineStyle: LineStyle.Dotted,
@@ -132,7 +141,15 @@ export function PriceChart({
       chart.panes()[1]?.setHeight(90);
     }
 
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, prices.length - 130), to: prices.length + 4 });
+    // The time scale is the union of every series' dates (sentiment includes non-trading days, the forecast
+    // a future session), so window on that count, not on the number of price bars.
+    const bars = new Set<string>([
+      ...prices.map((p) => p.date),
+      ...dedup.map((d) => String(d.time)),
+      ...sentiment.map((s) => s.date),
+      ...(forecast ? [forecast.target_date] : []),
+    ]).size;
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars - 130), to: bars + 2 });
 
     const ro = new ResizeObserver(() => chart.applyOptions({ width: ref.current?.clientWidth ?? 600 }));
     ro.observe(ref.current);

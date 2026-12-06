@@ -56,7 +56,7 @@ Open http://localhost:3000. Use **Refresh data** in the header to re-run the pip
 
 Demo rows are stored with `dataset='demo'` and never mix with live rows. Every API response carries `meta.dataset` and `meta.is_sample_data`. The UI shows a permanent **SAMPLE DATA** banner, and links to synthetic sources are tagged `sample`.
 
-**Verified live (2026-12-06):** Yahoo Finance prices, Exa news (95 articles across 10 assets), FinBERT, and the Docker + PostgreSQL stack end to end. Apify authenticates; Telegram collection needs a one-time approval of `apify~cheerio-scraper` in the Apify console.
+**Verified live (2026-12-06):** Yahoo Finance prices, Telegram via Apify (203 matched posts over 10 days, 9 of 10 assets), Exa news (95 articles across 10 assets), FinBERT, and the Docker + PostgreSQL stack end to end. Apify's `cheerio-scraper` needs a one-time permission approval in the Apify console before its first run.
 
 Keys (all optional, see `.env.example`): `APIFY_TOKEN`, `TELEGRAM_CHANNELS_HKEX`, `TELEGRAM_CHANNELS_KRX`, `EXA_API_KEY`, `ANTHROPIC_API_KEY`. The LLM extractor uses `claude-opus-5-5` with structured JSON output and server-side refusal fallback enabled.
 
@@ -134,4 +134,4 @@ docs/            ARCHITECTURE · METHODOLOGY · DATA_SOURCES · API · screensho
 | ![Social](docs/screenshots/04-social-intelligence.png) | ![News](docs/screenshots/05-news-intelligence.png) |
 | ![Predictions](docs/screenshots/06-predictions.png) | ![Reports](docs/screenshots/07-reports.png) |
 
-Screenshots are taken in demo mode (synthetic data, as the banner states).
+Screenshots are taken in **live** mode on 2026-12-06 (Yahoo prices, Exa news, Telegram via Apify). Hong Kong social coverage is thin in that window (10 posts), and the dashboard shows that rather than padding it.

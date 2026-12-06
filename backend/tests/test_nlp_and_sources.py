@@ -98,3 +98,13 @@ def test_news_title_key_dedupes_aggregator_variants():
     assert title_key("Samsung nears record deal: report - The Korea Herald") == \
         title_key("Samsung nears record deal: report")
     assert title_key(base) != title_key("Samsung nears record deal: report")
+
+
+def test_market_list_detection():
+    from app.agents.social_agent import is_market_list
+
+    table = ("2026-12-04【#即時排行】二十大成交額 --- 上升股份 ---00100.HK #MINIMAX 09926.HK #康方生物 "
+             "00981.HK #中芯國際 00700.HK #騰訊控股 03690.HK #美團")
+    assert is_market_list(table)
+    assert not is_market_list("騰訊(0700)與中國平安(2318)為今天好友大戶托高大市的主要棋子")
+    assert not is_market_list("디아이티(110990) 단일판매 공급계약체결 계약상대: 에스케이하이닉스")

@@ -28,6 +28,10 @@ The scraper pages back through `t.me/s/<channel>?before=<id>` until it passes th
 
 **Apify actor approval:** `apify~cheerio-scraper` asks for full account permissions. Approve it once in the Apify console; the API returns `full-permission-actor-not-approved` with the approval link until you do, and the Social stage reports that message.
 
+> **Verification status (2026-12-06):** Telegram via Apify was verified end to end. 11 channels returned 1,932 posts over 10 days; after ticker matching, repost dedupe and market-list filtering, 203 posts were stored for 9 of 10 assets (HSBC had no mentions in these channels). Exa news was verified (95 articles across 10 assets). If a source returns nothing, the Social stage reports `empty` or `failed` for that source, and no data is substituted.
+
+**Quality filters.** Posts from the same author with identical text count once (channels re-broadcast adverts under new message ids). A post naming more than 3 universe assets, or listing 5 or more distinct exchange codes, is treated as a market-wide list (for example an automated turnover ranking) and skipped.
+
 ### Compliance check (2026-12-06)
 
 | Site | robots.txt | Decision |

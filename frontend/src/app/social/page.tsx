@@ -68,7 +68,9 @@ export default function SocialPage() {
     <>
       <PageHeader
         title="Social Intelligence"
-        subtitle="HKEX: LIHKG + Telegram · KRX: Naver Finance boards + Telegram · collected via Apify from public pages only"
+        subtitle={`${
+          platforms.length ? `Sources with data: ${platforms.map((p) => PLATFORM_LABEL[p] ?? p).join(" · ")}` : "No social sources returned data"
+        } · collected via Apify from public pages only`}
       />
       {sum.error ? (
         <Card>
