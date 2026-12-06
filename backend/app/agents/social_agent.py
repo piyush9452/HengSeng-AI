@@ -19,6 +19,13 @@ from app.utils.timeutils import utcnow
 # Two social sources per exchange.
 SOURCES_BY_EXCHANGE = {"HKEX": ["lihkg", "telegram"], "KRX": ["naver", "telegram"]}
 
+# Checked 2026-12-06: these sites' robots.txt disallow automated access to the pages we would need,
+# so they are off by default (ENABLE_LIHKG / ENABLE_NAVER) to respect platform terms.
+ROBOTS_DISABLED = {
+    "lihkg": "Disabled: lihkg.com robots.txt disallows /api_v2/ (thread pages are JS-only). Set ENABLE_LIHKG=true only with permission.",
+    "naver": "Disabled: finance.naver.com robots.txt disallows all crawlers. Set ENABLE_NAVER=true only with permission.",
+}
+
 
 class SocialInput(BaseModel):
     exchanges: list[str] = ["HKEX", "KRX"]
@@ -87,14 +94,15 @@ class SocialCollectionAgent(BaseAgent[SocialInput, SocialOutput]):
         if client is None:
             st.status, st.message = "not_configured", "APIFY_TOKEN not set"
             return None
+        max_items = s.apify_max_items_per_source * len(assets)
         if platform == "lihkg":
             if not s.enable_lihkg:
-                st.status, st.message = "not_configured", "ENABLE_LIHKG=false"
+                st.status, st.message = "not_configured", ROBOTS_DISABLED["lihkg"]
                 return None
             run_input = src.lihkg_input(assets)
         elif platform == "naver":
             if not s.enable_naver:
-                st.status, st.message = "not_configured", "ENABLE_NAVER=false"
+                st.status, st.message = "not_configured", ROBOTS_DISABLED["naver"]
                 return None
             run_input = src.naver_input(assets)
         elif platform == "telegram":
@@ -103,10 +111,12 @@ class SocialCollectionAgent(BaseAgent[SocialInput, SocialOutput]):
             if not channels:
                 st.status, st.message = "not_configured", f"TELEGRAM_CHANNELS_{exch} not set"
                 return None
-            run_input = src.telegram_input(channels)
+            cutoff = (utcnow() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+            run_input = src.telegram_input(channels, cutoff)
+            max_items = max(max_items, 600 * len(channels))
         else:
             raise ValueError(platform)
-        items = client.run_actor(s.apify_cheerio_actor, run_input, s.apify_max_items_per_source * len(assets))
+        items = client.run_actor(s.apify_cheerio_actor, run_input, max_items)
         st.fetched = len(items)
         normalizer = src.NORMALIZERS[platform]
         posts = [p for p in (normalizer(i) for i in items if isinstance(i, dict)) if p is not None]

@@ -119,7 +119,10 @@ async function pageFunction(context) {
       subscribers,
     });
   });
-  if (minId && depth < request.userData.maxDepth) {
+  // Page back until the oldest post on this page is older than the lookback cutoff.
+  const times = out.map(o => o.datetime).filter(Boolean).sort();
+  const reachedCutoff = times.length && request.userData.cutoff && times[0] < request.userData.cutoff;
+  if (minId && !reachedCutoff && depth < request.userData.maxDepth) {
     await enqueueRequest({
       url: 'https://t.me/s/' + request.userData.channel + '?before=' + minId,
       userData: { ...request.userData, depth: depth + 1 },
@@ -130,8 +133,10 @@ async function pageFunction(context) {
 """
 
 
-def telegram_input(channels: list[str], max_depth: int = 6) -> dict:
-    urls = [{"url": f"https://t.me/s/{c}", "userData": {"channel": c, "depth": 0, "maxDepth": max_depth}}
+def telegram_input(channels: list[str], cutoff_iso: str | None = None, max_depth: int = 30) -> dict:
+    """Each page holds ~20 posts; paging stops at ``cutoff_iso`` (UTC ISO) or ``max_depth`` pages."""
+    urls = [{"url": f"https://t.me/s/{c}",
+             "userData": {"channel": c, "depth": 0, "maxDepth": max_depth, "cutoff": cutoff_iso}}
             for c in channels]
     return _base_input(urls, TELEGRAM_PAGE_FUNCTION, max_pages=len(urls) * (max_depth + 1))
 

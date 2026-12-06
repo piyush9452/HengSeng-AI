@@ -88,3 +88,13 @@ def test_rule_extractor_finds_levels_with_evidence():
     assert 380.5 in [lv.price for lv in out.support_levels]
     assert 420 in [lv.price for lv in out.resistance_levels]
     assert all(lv.evidence_id in DOCS for lv in out.support_levels + out.resistance_levels)
+
+
+def test_news_title_key_dedupes_aggregator_variants():
+    from app.agents.news_agent import title_key
+
+    base = "Banks curb hedge fund bets on SK Hynix and Samsung, Bloomberg News reports"
+    assert title_key(f"SK HYNIX | {base}") == title_key(f"GOLDMAN SACHS GROUP | {base}") == title_key(base)
+    assert title_key("Samsung nears record deal: report - The Korea Herald") == \
+        title_key("Samsung nears record deal: report")
+    assert title_key(base) != title_key("Samsung nears record deal: report")

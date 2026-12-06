@@ -93,12 +93,9 @@ def lexicon_score(text: str, lang: str | None = None) -> SentimentScore:
 
 
 def _finalize(p_pos: float, p_neg: float, p_neu: float, model: str) -> SentimentScore:
-    probs = {"positive": p_pos, "negative": p_neg, "neutral": p_neu}
-    label = max(probs, key=probs.get)
+    # Label follows the score (documented rule): |s| < 0.15 is not informative -> neutral.
     score = round(p_pos - p_neg, 4)
-    # Small differences are not informative -> neutral
-    if label != "neutral" and abs(score) < 0.15:
-        label = "neutral"
+    label = "positive" if score >= 0.15 else "negative" if score <= -0.15 else "neutral"
     return SentimentScore(label, score, round(p_pos, 4), round(p_neg, 4), round(p_neu, 4), model)
 
 

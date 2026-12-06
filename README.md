@@ -12,7 +12,7 @@ A multi-agent research platform that collects social-media discussion and financ
 |---|---|
 | **7 agents** | Market data · Social collection (Apify) · News research (Exa) · Sentiment (FinBERT / multilingual lexicon) · Financial intelligence (Claude, with a rules fallback) · Quantitative prediction · Reporting, coordinated by one orchestrator |
 | **Universe** | 5 large caps per exchange (Tencent, Alibaba, HSBC, AIA, Meituan · Samsung, SK Hynix, NAVER, Hyundai, Kakao), configurable in `backend/app/core/universe.py` |
-| **Social sources** | HKEX: **LIHKG** + **Telegram** · KRX: **Naver Finance boards** + **Telegram** (public pages only) |
+| **Social sources** | **Telegram** public channels for both exchanges (via Apify). LIHKG and Naver integrations exist but are off by default because their robots.txt disallows crawling ([details](docs/DATA_SOURCES.md#compliance-check-2026-12-06)) |
 | **Models** | Previous-close baseline vs Random Forest vs XGBoost, chronological 70/15/15 split, walk-forward validation, model chosen on validation only |
 | **Dashboard** | Executive overview · Asset explorer · Asset dossier (TradingView chart with S/R, backtest, forecast, sentiment pane) · Social · News · Predictions · Reports with CSV/PDF export |
 | **Integrity** | Evidence validator rejects any price level not literally present in a cited source · prompt-injection fencing · look-ahead-bias tests · demo data clearly segregated and labelled |
@@ -55,6 +55,8 @@ Open http://localhost:3000. Use **Refresh data** in the header to re-run the pip
 | `live` | **Yahoo Finance (real, no key)** | Apify / Exa if keys are set; otherwise reported as **not configured** with empty states, never filled with fake data | Claude if `ANTHROPIC_API_KEY` is set, else rules |
 
 Demo rows are stored with `dataset='demo'` and never mix with live rows. Every API response carries `meta.dataset` and `meta.is_sample_data`. The UI shows a permanent **SAMPLE DATA** banner, and links to synthetic sources are tagged `sample`.
+
+**Verified live (2026-12-06):** Yahoo Finance prices, Exa news (95 articles across 10 assets), FinBERT, and the Docker + PostgreSQL stack end to end. Apify authenticates; Telegram collection needs a one-time approval of `apify~cheerio-scraper` in the Apify console.
 
 Keys (all optional, see `.env.example`): `APIFY_TOKEN`, `TELEGRAM_CHANNELS_HKEX`, `TELEGRAM_CHANNELS_KRX`, `EXA_API_KEY`, `ANTHROPIC_API_KEY`. The LLM extractor uses `claude-opus-5-5` with structured JSON output and server-side refusal fallback enabled.
 

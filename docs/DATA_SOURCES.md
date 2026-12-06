@@ -3,9 +3,9 @@
 | Source | Used for | Access | Exchange | Code |
 |---|---|---|---|---|
 | **Yahoo Finance** via `yfinance` (≥ 1.8) | Daily OHLCV, 3 years | No key; delayed data for research | HKEX (`0700.HK`), KRX (`005930.KS`) | `app/services/market_data.py` |
-| **LIHKG** via Apify | Forum thread titles, author, likes, replies, timestamp | Public thread-search JSON endpoint | HKEX | `app/services/apify_sources.py` |
+| **LIHKG** via Apify | Forum thread titles, author, likes, replies, timestamp | Thread-search JSON endpoint. **Off by default**: robots.txt disallows `/api_v2/` | HKEX | `app/services/apify_sources.py` |
 | **Telegram** via Apify | Channel posts, views, subscriber count | Public `t.me/s/<channel>` web preview only | HKEX + KRX | ″ |
-| **Naver Finance discussion boards** via Apify | Post titles, author, views, likes, timestamp (KST to UTC) | Public per-stock board `finance.naver.com/item/board.naver?code=…` | KRX | ″ |
+| **Naver Finance discussion boards** via Apify | Post titles, author, views, likes, timestamp (KST to UTC) | Per-stock board `finance.naver.com/item/board.naver?code=…`. **Off by default**: robots.txt disallows all crawlers | KRX | ″ |
 | **Exa** | News search (`category=news`, published-date window), verbatim text, AI summary | API key | Both | `app/services/exa_client.py` |
 | **Anthropic Claude** | Structured trading-intelligence extraction | API key (optional) | Both | `app/services/llm_client.py` |
 
@@ -19,9 +19,26 @@ All three social sources run through Apify's official **Cheerio Scraper** actor 
 
 The actor ID can be overridden (`APIFY_CHEERIO_ACTOR`) if you prefer a dedicated marketplace actor. Normalizers map common field names defensively.
 
-**Telegram channels must be supplied** (`TELEGRAM_CHANNELS_HKEX`, `TELEGRAM_CHANNELS_KRX`). No defaults are shipped: pick public channels you are permitted to collect from.
+**Telegram channels must be supplied** (`TELEGRAM_CHANNELS_HKEX`, `TELEGRAM_CHANNELS_KRX`). The channels used during verification were public broadcast channels that were active and mentioned the universe on 2026-12-06:
 
-> **Live-scraper status:** the integrations are implemented against each site's public page or endpoint structure, but they have **not** been exercised against live Apify runs in this repository (no token was available during development). Site markup and endpoint shapes change. If a source returns nothing, the Social stage reports `empty` or `failed` for that source, and no data is substituted.
+* HKEX: `hongkongstocks`, `StockIntelligence`, `StockIntelligenceNews`, `AOSummit`, `mingtak`
+* KRX: `moneythemestock`, `stock_messenger`, `growthresearch`, `skitteam`, `eqmirae`, `FastStockNews`
+
+The scraper pages back through `t.me/s/<channel>?before=<id>` until it passes the lookback cutoff (at most 30 pages per channel).
+
+**Apify actor approval:** `apify~cheerio-scraper` asks for full account permissions. Approve it once in the Apify console; the API returns `full-permission-actor-not-approved` with the approval link until you do, and the Social stage reports that message.
+
+### Compliance check (2026-12-06)
+
+| Site | robots.txt | Decision |
+|---|---|---|
+| `t.me` | none (404); `t.me/s/` is Telegram's public web preview | **Used** |
+| `lihkg.com` | `Disallow: /` except `/thread/`, `/category/` (JavaScript-only shells with no server-rendered content); `/api_v2/` disallowed | **Off** (`ENABLE_LIHKG=false`) |
+| `finance.naver.com` | `User-agent: * Disallow: /` | **Off** (`ENABLE_NAVER=false`) |
+| `m.stock.naver.com`, `stock.naver.com` | Disallowed for all except Naver's own crawler | Not used |
+| `reddit.com` | `Disallow: /` | Not used |
+
+Both disabled integrations remain in the code. Enable them only with the platform's permission (for example, a data agreement). With them off, each exchange has **one** working social source (Telegram) instead of the two the brief asks for; see the README for options.
 
 ## Normalization
 

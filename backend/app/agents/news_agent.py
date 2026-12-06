@@ -34,6 +34,16 @@ def detect_events(text: str) -> list[str]:
     return [k for k, pat in _EVENT_RE.items() if pat.search(text)]
 
 
+
+def title_key(title: str) -> str:
+    """Hash of a title with aggregator decoration removed, so the same story filed under
+    different prefixes ("SK HYNIX | ...", "GOLDMAN SACHS GROUP | ...") or publisher suffixes
+    ("... | Site", "... - Site") dedupes to one article."""
+    t = title.strip()
+    t = re.sub(r"^[A-Z0-9 &.,'()-]{2,60}\s*\|\s*", "", t)   # upper-case ticker/company prefix
+    t = re.sub(r"\s+[|\-–—]\s+[^|\-–—]{2,40}$", "", t)      # trailing " | Publisher"
+    return content_hash(re.sub(r"\W+", " ", t).strip().lower())
+
 class NewsInput(BaseModel):
     exchanges: list[str] = ["HKEX", "KRX"]
     lookback_days: int = 10
@@ -84,7 +94,7 @@ class NewsResearchAgent(BaseAgent[NewsInput, NewsOutput]):
         with session_scope() as db:
             seen_urls = set(db.scalars(select(NewsArticle.url_hash).where(
                 NewsArticle.dataset == ctx.dataset, NewsArticle.asset_id == a["id"])))
-            seen_titles = set(content_hash(t) for t in db.scalars(select(NewsArticle.title).where(
+            seen_titles = set(title_key(t) for t in db.scalars(select(NewsArticle.title).where(
                 NewsArticle.dataset == ctx.dataset, NewsArticle.asset_id == a["id"])))
             for r in results:
                 url = (r.get("url") or "").strip()
@@ -100,7 +110,7 @@ class NewsResearchAgent(BaseAgent[NewsInput, NewsOutput]):
                 if not matches:
                     stats["irrelevant"] += 1
                     continue
-                uh, th = content_hash(url), content_hash(title)
+                uh, th = content_hash(url), title_key(title)
                 if uh in seen_urls or th in seen_titles:  # syndicated copies share titles
                     stats["duplicates"] += 1
                     continue

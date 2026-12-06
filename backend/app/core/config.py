@@ -40,8 +40,8 @@ class Settings(BaseSettings):
     # are read through the public t.me/s/<channel> web preview only.
     telegram_channels_hkex: str = ""
     telegram_channels_krx: str = ""
-    enable_lihkg: bool = True
-    enable_naver: bool = True
+    enable_lihkg: bool = False
+    enable_naver: bool = False
 
     # --- Pipeline ---
     social_lookback_days: int = 10

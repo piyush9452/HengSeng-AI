@@ -43,7 +43,12 @@ class ApifyClient:
         with httpx.Client(timeout=self.timeout_s + 30) as client:
             resp = client.post(url, params=params, json=run_input, headers=headers)
         if resp.status_code in (401, 403):
-            raise ApifyError(f"Apify rejected credentials or actor permissions ({resp.status_code})")
+            try:  # surface Apify's reason, e.g. an actor that needs its permissions approved in the console
+                err = resp.json().get("error", {})
+                detail = f"{err.get('type', '')}: {err.get('message', '')}".strip(": ")
+            except ValueError:
+                detail = ""
+            raise ApifyError(f"Apify rejected credentials or actor permissions ({resp.status_code}) {detail}".strip())
         if resp.status_code == 404:
             raise ApifyError(f"Apify actor '{actor_id}' not found")
         resp.raise_for_status()
