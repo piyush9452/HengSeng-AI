@@ -1,0 +1,4 @@
+# Optional: enables FinBERT (ProsusAI/finbert). Without it the sentiment agent
+# falls back to a transparent financial lexicon model and labels results as such.
+torch>=2.3
+transformers>=4.44
